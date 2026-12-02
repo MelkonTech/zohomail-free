@@ -599,7 +599,7 @@ class ZohoMailClient:
                 sid = ""
                 # The SPA sets its session id a little after the listing call;
                 # reading it too early gives "" and large files answer HTTP 401.
-                for _ in range(60):
+                for _ in range(180):
                     try:
                         sid = await page.evaluate(
                             "() => (window.zmail && window.zmail._ws "
@@ -616,6 +616,12 @@ class ZohoMailClient:
                 if a["attachment_id"] and (include_inline or not a["inline"])]
         if not atts:
             return []
+        if not sid:
+            # Verified 2026-12-02: without the sid header Zoho answers HTTP 401
+            # even for a 73 KB file, so fail with the real cause.
+            raise ZohoMailError(
+                "Web client session id (sid) not available after 90 s; "
+                "downloads need it. Try again.")
 
         dest = Path(dest_dir)
         dest.mkdir(parents=True, exist_ok=True)
